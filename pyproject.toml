@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=67", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emotion-recognition-cremad"
+version = "0.1.0"
+description = "Emotion recognition pipeline scaffolding for the CREMA-D dataset."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Emotion Rec Team" }
+]
+dependencies = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "scikit-learn",
+    "pyyaml",
+    "librosa",
+    "opencv-python",
+    "mediapipe",
+    "torch",
+    "torchaudio",
+    "tqdm"
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,12 @@
+numpy
+pandas
+matplotlib
+scikit-learn
+pyyaml
+librosa
+opencv-python
+mediapipe
+torch
+torchaudio
+tqdm
+jupyter

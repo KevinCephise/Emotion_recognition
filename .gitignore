@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.venv/
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Données et modèles (on ne versionne PAS les datasets ni les modèles binaires)
+data/
+!data/.gitkeep
+models/
+!models/.gitkeep
+logs/
+!logs/.gitkeep
+runs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Config locale
+config.yaml

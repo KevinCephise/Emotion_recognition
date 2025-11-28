@@ -12,13 +12,8 @@ venv/
 .ipynb_checkpoints/
 
 # Données et modèles (on ne versionne PAS les datasets ni les modèles binaires)
-data/
-!data/.gitkeep
-models/
+models/*
 !models/.gitkeep
-logs/
-!logs/.gitkeep
-runs/
 
 # OS
 .DS_Store

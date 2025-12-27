@@ -1,134 +1,152 @@
 import torch
 import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader, random_split
-import numpy as np
-import glob
+import torch.optim as optim
+from torchvision import datasets, models, transforms
+from torch.utils.data import DataLoader
+import matplotlib.pyplot as plt
 import os
+import time
+import copy
+import numpy as np
+from torch.utils.tensorboard import SummaryWriter 
 
-# --- 1. CLASSE DATASET ---
-class CremaDDataset(Dataset):
-    def __init__(self, data_dir):
-        """
-        Args:
-            data_dir (string): Chemin vers le dossier 'processed_data'
-        """
-        self.files = glob.glob(os.path.join(data_dir, "*.npz"))
-        
-        if len(self.files) == 0:
-            raise RuntimeError(f"Aucun fichier trouvé dans {data_dir}")
-
-    def __len__(self):
-        return len(self.files)
-
-    def __getitem__(self, idx):
-        # Chargement du fichier
-        file_path = self.files[idx]
-        data = np.load(file_path)
-        
-        # Récupération features et label
-        # Features shape: (20, 1434)
-        features = data['features']
-        label = data['label']
-        
-        # Conversion en Tenseurs PyTorch
-        # Important : Les réseaux de neurones attendent du float32, pas du float64
-        features_tensor = torch.from_numpy(features).float()
-        label_tensor = torch.tensor(label).long() # Le label doit être un entier (Long)
-        
-        return features_tensor, label_tensor
-    
-    # --- 2. LE MODÈLE LSTM ---
-class EmotionLSTM(nn.Module):
-    def __init__(self, input_size, hidden_size, num_layers, num_classes):
-        super(EmotionLSTM, self).__init__()
-        
-        self.hidden_size = hidden_size
-        self.num_layers = num_layers
-        
-        # Couche LSTM
-        # batch_first=True signifie que l'entrée est (Batch, Frames, Features)
-        self.lstm = nn.LSTM(input_size, hidden_size, num_layers, batch_first=True, dropout=0.2)
-        
-        # Couche entièrement connectée (Fully Connected) pour la classification finale
-        self.fc = nn.Linear(hidden_size, num_classes)
-        
-    def forward(self, x):
-        # x shape: (batch_size, 20, 1434)
-        
-        # Initialisation des états cachés (h0, c0) automatiquement à 0 si non fournis
-        # out shape: (batch_size, 20, hidden_size)
-        # _ (hidden states) : on n'en a pas besoin ici
-        out, _ = self.lstm(x)
-        
-        # On s'intéresse à l'état du visage à la DERNIÈRE frame (t=20)
-        # pour décider de l'émotion de toute la séquence.
-        last_time_step = out[:, -1, :] 
-        
-        # Classification
-        prediction = self.fc(last_time_step)
-        return prediction
-    
-    # --- 3. CONFIGURATION ---
-DATA_PATH = "processed_data"
-INPUT_SIZE = 1434  # 478 landmarks * 3
-HIDDEN_SIZE = 128  # Taille "mémoire" du LSTM (à ajuster)
-NUM_LAYERS = 2     # Nombre d'étages du LSTM
-NUM_CLASSES = 6    # 6 émotions
-BATCH_SIZE = 32    # Nombre de vidéos traitées en parallèle
+# --- CONFIGURATION ---
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATA_DIR = os.path.join(BASE_DIR, "data", "motion_encoding_dataset")
+BATCH_SIZE = 32
+NUM_EPOCHS = 30 # J'ai augmenté un peu car avec le Dropout, l'apprentissage est plus lent
 LEARNING_RATE = 0.001
-NUM_EPOCHS = 20    # Nombre de fois qu'on voit tout le dataset
+NUM_CLASSES = 6 
 
-# Vérification GPU (Cuda) ou MPS (Mac M1/M2) ou CPU
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-print(f"Entraînement sur : {device}")
-
-# --- 4. PRÉPARATION DES DONNÉES ---
-full_dataset = CremaDDataset(DATA_PATH)
-
-# Split Train (80%) / Test (20%)
-train_size = int(0.8 * len(full_dataset))
-test_size = len(full_dataset) - train_size
-train_dataset, test_dataset = random_split(full_dataset, [train_size, test_size])
-
-print(f"Train size: {len(train_dataset)}, Test size: {len(test_dataset)}")
-
-train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
-test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False)
-
-# --- 5. INITIALISATION ---
-model = EmotionLSTM(INPUT_SIZE, HIDDEN_SIZE, NUM_LAYERS, NUM_CLASSES).to(device)
-criterion = nn.CrossEntropyLoss() # Fonction de perte pour classification
-optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
-
-# --- 6. BOUCLE D'ENTRAÎNEMENT ---
-for epoch in range(NUM_EPOCHS):
-    model.train() # Mode entraînement
-    total_loss = 0
-    correct = 0
-    total = 0
+def main():
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    print(f"Entraînement sur : {device}")
     
-    for features, labels in train_loader:
-        features, labels = features.to(device), labels.to(device)
-        
-        # Forward pass
-        outputs = model(features)
-        loss = criterion(outputs, labels)
-        
-        # Backward and optimize
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-        
-        total_loss += loss.item()
-        
-        # Calcul précision rapide
-        _, predicted = torch.max(outputs.data, 1)
-        total += labels.size(0)
-        correct += (predicted == labels).sum().item()
-        
-    accuracy = 100 * correct / total
-    print(f"Epoch [{epoch+1}/{NUM_EPOCHS}], Loss: {total_loss/len(train_loader):.4f}, Accuracy: {accuracy:.2f}%")
+    # On change le nom du run pour ne pas mélanger les courbes dans TensorBoard
+    writer = SummaryWriter('runs/emotion_experiment_2_dropout')
 
-# --- 7. SAUVEGARDE DU MODÈLE ---
-torch.save(model.state_dict(), "emotion_model.pth")
-print("Modèle sauvegardé sous 'emotion_model.pth'")
+    if not os.path.exists(DATA_DIR):
+        print(f"ERREUR : Dossier introuvable : {DATA_DIR}")
+        return
+
+    # --- 1. DATA AUGMENTATION RENFORCÉE (Anti-Overfitting) ---
+    data_transforms = {
+        'train': transforms.Compose([
+            transforms.Resize((224, 224)),
+            
+            # Rotation un peu plus forte (15°)
+            transforms.RandomRotation(15),
+            
+            # Zoom et Décalage (Translation)
+            # translate=(0.1, 0.1) : déplace l'image horizontalement/verticalement de 10%
+            # scale=(0.9, 1.1) : zoom avant ou arrière de 10%
+            transforms.RandomAffine(degrees=0, translate=(0.1, 0.1), scale=(0.9, 1.1)),
+            
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+        ]),
+        'val': transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+        ]),
+    }
+
+    image_datasets = {x: datasets.ImageFolder(os.path.join(DATA_DIR, x), data_transforms[x]) for x in ['train', 'val']}
+    dataloaders = {x: DataLoader(image_datasets[x], batch_size=BATCH_SIZE, shuffle=True, num_workers=2) for x in ['train', 'val']}
+    dataset_sizes = {x: len(image_datasets[x]) for x in ['train', 'val']}
+    
+    model = models.resnet18(weights='IMAGENET1K_V1')
+    num_ftrs = model.fc.in_features
+    
+    # --- 2. AJOUT DU DROPOUT (Anti-Overfitting) ---
+    # On désactive 50% des neurones de la dernière couche aléatoirement
+    model.fc = nn.Sequential(
+        nn.Dropout(0.5),
+        nn.Linear(num_ftrs, NUM_CLASSES)
+    )
+    
+    model = model.to(device)
+
+    criterion = nn.CrossEntropyLoss()
+    
+    # --- 3. AJOUT DU WEIGHT DECAY (Anti-Overfitting) ---
+    # weight_decay=1e-4 empêche les poids de devenir trop grands
+    optimizer = optim.SGD(model.parameters(), lr=LEARNING_RATE, momentum=0.9, weight_decay=1e-4)
+    
+    scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=10, gamma=0.1) # Step size augmenté à 10
+
+    since = time.time()
+    best_model_wts = copy.deepcopy(model.state_dict())
+    best_acc = 0.0
+    global_step = 0
+
+    print("Début de l'apprentissage (Mode Robuste)...")
+
+    for epoch in range(NUM_EPOCHS):
+        print(f'\nEpoch {epoch+1}/{NUM_EPOCHS}')
+        print('-' * 10)
+
+        for phase in ['train', 'val']:
+            if phase == 'train':
+                model.train()
+            else:
+                model.eval()
+
+            running_loss = 0.0
+            running_corrects = 0
+            total_batches = len(dataloaders[phase])
+            
+            for i, (inputs, labels) in enumerate(dataloaders[phase]):
+                inputs = inputs.to(device)
+                labels = labels.to(device)
+
+                optimizer.zero_grad()
+
+                with torch.set_grad_enabled(phase == 'train'):
+                    outputs = model(inputs)
+                    _, preds = torch.max(outputs, 1)
+                    loss = criterion(outputs, labels)
+
+                    if phase == 'train':
+                        loss.backward()
+                        optimizer.step()
+                        
+                        if i % 10 == 0:
+                            writer.add_scalar('Training Loss (Batch)', loss.item(), global_step)
+                            print(f"\rBatch {i}/{total_batches} - Loss: {loss.item():.4f}", end="")
+                        
+                        global_step += 1
+
+                running_loss += loss.item() * inputs.size(0)
+                running_corrects += torch.sum(preds == labels.data)
+
+            if phase == 'train':
+                scheduler.step()
+
+            epoch_loss = running_loss / dataset_sizes[phase]
+            epoch_acc = running_corrects.double() / dataset_sizes[phase]
+
+            writer.add_scalar(f'{phase} Loss', epoch_loss, epoch)
+            writer.add_scalar(f'{phase} Accuracy', epoch_acc, epoch)
+
+            print(f'\n{phase} Loss: {epoch_loss:.4f} Acc: {epoch_acc:.4f}')
+
+            if phase == 'val' and epoch_acc > best_acc:
+                best_acc = epoch_acc
+                best_model_wts = copy.deepcopy(model.state_dict())
+                torch.save(model.state_dict(), 'emotion_model_best.pth')
+
+    time_elapsed = time.time() - since
+    print(f'Entraînement terminé en {time_elapsed // 60:.0f}m {time_elapsed % 60:.0f}s')
+    print(f'Meilleure Accuracy Validation: {best_acc:.4f}')
+
+    writer.close()
+    
+    model.load_state_dict(best_model_wts)
+    torch.save(model.state_dict(), 'emotion_model_final.pth')
+
+if __name__ == '__main__':
+    import multiprocessing
+    multiprocessing.freeze_support()
+    main()

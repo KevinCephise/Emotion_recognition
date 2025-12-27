@@ -6,7 +6,7 @@ from pathlib import Path
 from collections import defaultdict
 
 # ========= CONFIG =========
-SOURCE_DIR = r"C:\Users\33783\Documents\EISE\S7\IA\PROJET\Emotion_recognition\runs\dataset_images"
+SOURCE_DIR = r"C:\Users\33783\Documents\EISE\S7\IA\PROJET\Emotion_recognition\data\dataset_images"
 DEST_ROOT  = r"C:\Users\33783\Documents\EISE\S7\IA\PROJET\Emotion_recognition\data\motion_encoding_dataset"
 
 # Split

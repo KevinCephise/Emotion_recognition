@@ -89,8 +89,8 @@ if __name__ == "__main__":
     # 2. Remonte d'un cran pour obtenir la racine du projet (.../Emotion_recognition)
     project_root = os.path.dirname(script_dir)
     
-    # 3. Construit le chemin vers runs/processed_data depuis la racine
-    processed_data_path = os.path.join(project_root, "runs", "processed_data")
+    # 3. Construit le chemin vers data/processed_data depuis la racine
+    processed_data_path = os.path.join(project_root, "data", "processed_data")
     
     print(f"Dossier du script : {script_dir}")
     print(f"Racine du projet  : {project_root}")

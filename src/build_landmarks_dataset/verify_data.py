@@ -4,7 +4,7 @@ import glob
 import random
 
 # --- CONFIGURATION ---
-OUTPUT_PATH = "../../runs/processed_data" # Le dossier créé à l'étape précédente
+OUTPUT_PATH = "../../data/processed_data" # Le dossier créé à l'étape précédente
 EXPECTED_SHAPE = (20, 1434)    # (Frames, Landmarks * 3)
 EXPECTED_LABELS = range(6)     # 0 à 5 inclus
 

@@ -80,18 +80,40 @@ def visualize_landmarks(file_path):
     plt.tight_layout()
     plt.show()
 
-import sys
 
 if __name__ == "__main__":
-    # Si un argument est donné en ligne de commande
+    # 1. Définition du dossier de données (pour éviter de le répéter)
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # ATTENTION : Vérifiez si vos données sont dans "processed_data" ou "processed_data_retargeted_v2"
+    processed_data_path = os.path.join(base_dir, "runs", "processed_data_retargeted_v2")
+
+    # 2. Si un argument est donné (ex: python script.py mon_fichier.npz)
     if len(sys.argv) > 1:
-        file_path = sys.argv[1]
-        visualize_landmarks(file_path)
-    else:
-        # Recherche automatique d'un fichier .npz pour tester
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        processed_data_path = os.path.join(base_dir, "runs", "processed_data")
+        arg_path = sys.argv[1]
         
+        # Cas A : L'utilisateur a donné un chemin complet ou relatif existant
+        if os.path.exists(arg_path):
+            visualize_landmarks(arg_path)
+            
+        # Cas B : L'utilisateur a juste donné le nom du fichier
+        else:
+            # On ajoute l'extension .npz si elle manque
+            if not arg_path.endswith(".npz"):
+                arg_path += ".npz"
+                
+            # On construit le chemin complet vers le dossier de données
+            full_path = os.path.join(processed_data_path, arg_path)
+            
+            if os.path.exists(full_path):
+                print(f"Fichier trouvé dans le dossier de données : {arg_path}")
+                visualize_landmarks(full_path)
+            else:
+                print(f"ERREUR : Le fichier '{arg_path}' est introuvable.")
+                print(f"  - Pas trouvé ici : {sys.argv[1]}")
+                print(f"  - Pas trouvé ici : {full_path}")
+
+    # 3. Mode interactif (aucun argument)
+    else:
         print(f"Recherche de fichiers .npz dans: {processed_data_path}")
         
         npz_files = glob.glob(os.path.join(processed_data_path, "*.npz"))

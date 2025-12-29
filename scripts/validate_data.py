@@ -1,21 +1,3 @@
-"""Validate processed feature files to ensure frames are meaningful and non-duplicated.
-
-Usage examples (from repo root):
-
-  # Validate a single file
-  python -m scripts.validate_data --input runs/processed_data/1001_DFA_ANG_XX.npz
-
-  # Validate all files under a directory
-  python -m scripts.validate_data --input runs/processed_data
-
-  # Optionally, attempt to compare against the first N consecutive frames from a source video
-  # (requires OpenCV and an extractor available; best-effort)
-  python -m scripts.validate_data --input runs/processed_data/1001_DFA_ANG_XX.npz \
-      --video ../CREMA-D/VideoFlash/1001_DFA_ANG_XX.mp4
-
-This script DOES NOT copy or modify dataset files. It only reads processed arrays.
-"""
-
 from __future__ import annotations
 
 import argparse

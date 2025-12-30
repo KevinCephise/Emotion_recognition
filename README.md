@@ -56,6 +56,15 @@ Emotion_recognition/
 `-- README.md
 ```
 
+##  Modèle pré-entraîné
+
+Le modèle nécessaire pour faire tourner la détection (`ck_plus_model_final.pth`) est hébergé sur Hugging Face.
+
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Modèle-yellow)](https://huggingface.co/nardeyyy/Emotional_recognition_Optical_Flow/tree/main)
+
+**Installation :**
+1. Téléchargez le fichier `ck_plus_model_final.pth` depuis le lien ci-dessus.
+2. Placez-le dans le dossier `model/` du projet
 
 ## Limites et Biais Connus
 

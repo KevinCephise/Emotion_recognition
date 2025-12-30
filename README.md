@@ -2,8 +2,6 @@
 
 Ce projet implémente un système de reconnaissance d'émotions en temps réel basé sur l'analyse dynamique du mouvement. Au lieu d'analyser des images statiques, le modèle traite une représentation visuelle du **flux optique calculé à partir du déplacement des points de repère (landmarks) du visage**.
 
-## Concept et Innovation : Motion Retargeting
-
 Plutôt que d'analyser directement les pixels du visage, ce système transforme la dynamique faciale en une **image de mouvement (Motion Image)**. 
 
 ### Le Pipeline de Traitement

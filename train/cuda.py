@@ -1,3 +1,5 @@
+#Fonction de test pour vérifier la disponibilité de CUDA avec PyTorch
+
 import torch
 
 print("torch version:", torch.__version__)
